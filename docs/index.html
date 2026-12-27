@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>BMC SEL 排障手册</title>
+<meta name="claude:search" content="服务器 BMC SEL 日志排障手册。按报文、事件码、厂家检索故障含义与处理步骤，粘贴 ipmitool 日志或原始十六进制即可解码并给出处理顺序。黑白版式，黄色检索区。也叫 IPMI 事件码速查、服务器硬件告警手册、SEL decoder。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f1f1ec);--mut:light-dark(#5a5a55,#b0b0a8);--con:light-dark(#ecece8,#262624);--line:light-dark(#d8d8d4,#3d3d3a);--yel:#ffe600;--red:light-dark(#c4122f,#ff7a85);--amb:light-dark(#8f5200,#f2b04a);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
+.band{padding:28px max(4vw,16px)}.in{max-width:1240px;margin:auto}
+header{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;padding:10px max(4vw,16px);border-bottom:1px solid var(--line)}
+header b{font-size:18px;font-weight:700}
+nav{display:flex;overflow-x:auto;gap:4px}nav a{flex:none;padding:10px 12px;color:var(--ink);text-decoration:none}nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--ink)}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.1;font-weight:500;margin:0 0 8px}h2{font-size:24px;font-weight:500;line-height:1.25;margin:32px 0 10px}h3{font-size:17px;margin:20px 0 6px}
+p{margin:6px 0;max-width:70ch}a{color:inherit}
+.find{background:var(--yel);color:#111}.find p{margin:0 0 14px}
+input,select,textarea,button{font:inherit;color:inherit;border-radius:0}
+input[type=search],textarea,select{width:100%;min-height:48px;padding:10px 14px;border:2px solid #111;background:#fff;color:#111}
+input[type=search]{font-size:19px;min-height:58px;appearance:none}
+textarea{font:14px/1.5 var(--mono);min-height:220px;resize:vertical;display:block;white-space:pre;overflow:auto}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--ink);background:none;cursor:pointer}
+button.go{background:var(--ink);color:var(--bg)}button.sm{min-height:36px;padding:4px 12px;font-size:14px}
+:focus-visible{outline:3px solid light-dark(#1a5fd0,#8ab8ff);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.quick{margin-top:14px}.quick button,.quick a{border:1px solid #111;color:#111;padding:6px 12px;min-height:40px;text-decoration:none;font-size:15px;display:inline-flex;align-items:center;background:none}
+.flt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;margin:0 0 16px}.flt label{font-size:14px;color:var(--mut)}
+.flt select{border:1px solid var(--line);background:var(--bg);color:var(--ink);display:block}.flt button{align-self:end;min-height:48px}
+.cnt{color:var(--mut);margin:0 0 8px}
+details.e{border-top:1px solid var(--line)}details.e:last-of-type{border-bottom:1px solid var(--line)}
+details.e>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:58px minmax(120px,190px) minmax(0,1fr) 130px;gap:4px 16px;padding:12px 4px;align-items:baseline}
+details.e>summary::-webkit-details-marker{display:none}details.e>summary:hover,details.e[open]>summary{background:var(--con)}
+.sv{font-weight:700;font-size:14px;white-space:nowrap}th{white-space:nowrap}td.id{min-width:8.5em}.critical{color:var(--red)}.warning{color:var(--amb)}.info{color:var(--mut)}
+.id{font:14px/1.5 var(--mono);overflow-wrap:anywhere}.t b{font-weight:500;display:block}.t span{font:13.5px/1.5 var(--mono);color:var(--mut);overflow-wrap:anywhere;display:block}.vn{font-size:14px;color:var(--mut)}
+.body{padding:8px 4px 24px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px 40px}
+.body h3:first-child{margin-top:8px}
+ol,ul{margin:6px 0;padding-inline-start:1.4em}li{margin:5px 0;max-width:70ch}
+.cmd{margin:10px 0}.cmd div{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
+pre{margin:4px 0 0;padding:10px 12px;background:var(--con);overflow-x:auto;font:13.5px/1.55 var(--mono)}code{font-family:var(--mono);font-size:.92em;overflow-wrap:anywhere}
+.pr{display:inline-block;padding:1px 9px;font-weight:700;font-size:14px;border:1px solid}.P1{background:var(--red);color:var(--bg);border-color:var(--red)}
+.note{padding:10px 14px;background:var(--con);margin:12px 0;max-width:none}
+.src{font-size:14px;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:36px}
+.list a{display:flex;justify-content:space-between;gap:8px;padding:9px 8px;text-decoration:none;border-bottom:1px solid var(--line)}.list a[aria-current]{background:var(--ink);color:var(--bg)}
+.list h3{margin:18px 0 4px;color:var(--mut);font-size:14px;font-weight:500}.list h3:first-child{margin-top:0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:500;color:var(--mut)}
+.bytes{display:grid;grid-template-columns:repeat(16,minmax(34px,1fr));gap:2px;min-width:640px}.bytes div{background:var(--con);padding:8px 4px;text-align:center;font-size:13px;line-height:1.35}.bytes code{display:block;font-size:16px;font-weight:700}.bytes .k{background:var(--ink);color:var(--bg)}
+.sum{display:flex;flex-wrap:wrap;gap:8px 36px;margin:16px 0}.sum div b{font-size:34px;font-weight:500;line-height:1.1;display:block}
+article,#res{overflow-wrap:anywhere}.hide{display:none!important}footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut)}footer p{max-width:none}
+@media(max-width:860px){.two,.body{grid-template-columns:minmax(0,1fr);gap:8px}.two .list{max-height:260px;overflow:auto;border:1px solid var(--line);padding:0 8px}.flt{grid-template-columns:repeat(2,minmax(0,1fr))}details.e>summary{grid-template-columns:44px minmax(0,1fr) auto}.t{grid-column:1/-1;grid-row:2}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<header><b>BMC SEL 排障手册</b><nav aria-label="章节"><a href="#search">查询</a><a href="#decode">日志分析</a><a href="#playbooks">处置方案</a><a href="#vendors">厂家指南</a><a href="#basics">基础知识</a></nav></header>
+<main>
+<section data-v="search">
+ <div class="band find"><div class="in"><h1>输入报文、事件码或故障现象</h1><p id="lead">正在载入条目…</p>
+ <input type="search" id="q" autocomplete="off" spellcheck="false" aria-label="检索" placeholder="例如 Uncorrectable ECC、MEM0001、ALM-0x03000009、电源输入丢失">
+ <div class="row quick" id="quick"></div></div></div>
+ <div class="band"><div class="in"><div class="flt"><label>厂家<select id="fv"></select></label><label>级别<select id="fs"><option value="">全部级别</option><option value="critical">严重</option><option value="warning">警告</option><option value="info">提示</option></select></label><label>部件<select id="fc"></select></label><button id="clr" type="button">清除条件</button></div>
+ <p class="note hide" id="sug"></p><p class="cnt" id="cnt" aria-live="polite"></p><div id="res"></div><p><button id="more" type="button" class="hide">显示更多</button></p></div></div>
+</section>
+<section data-v="decode" class="hide"><div class="band"><div class="in"><h1>粘贴日志，得到处理顺序</h1>
+ <p>支持 <code>ipmitool sel list</code>、<code>sel elist</code> 的整段输出，16 字节原始记录（十六进制），各厂家事件码，以及 Linux 系统日志中的 EDAC 内存报错行。所有解析都在本页完成，日志不会上传。</p>
+ <textarea id="log" aria-label="日志内容" spellcheck="false" wrap="off"></textarea>
+ <div class="row" style="margin-top:10px"><button class="go" id="run" type="button">分析日志</button><button id="smp" type="button">载入示例</button><button id="wipe" type="button">清空</button><label class="row" style="font-size:15px">内存槽位解码 <select id="oem" style="width:auto;min-height:44px;padding:6px 10px"><option value="">不解码厂家字节</option><option value="smc0">Supermicro X8 及更早</option><option value="smc1">Supermicro X9/X10 双路（每 CPU 4 通道）</option><option value="smc2">Supermicro X9（每 CPU 3 通道）</option><option value="smc4">Supermicro X11 及以后（默认规则）</option><option value="dell">Dell PowerEdge</option></select></label></div>
+ <p class="src" id="smpn"></p><div id="out"></div></div></div></section>
+<section data-v="playbooks" class="hide"><div class="band"><div class="in two"><div class="list" id="pl"></div><article id="pd"></article></div></div></section>
+<section data-v="vendors" class="hide"><div class="band"><div class="in two"><div class="list" id="vl"></div><article id="vd"></article></div></div></section>
+<section data-v="basics" class="hide"><div class="band"><div class="in" id="bs">
+<h1>先判断，再动手</h1>
+<h2>五步处理法</h2>
+<ol><li><b>先保全证据。</b>导出 SEL 和厂家日志包，再重启、清日志或换件。</li><li><b>校正时间。</b>对比 BMC 与系统时间，留意时区差 8 小时和 1970 年记录。</li><li><b>找最早的异常。</b>同一次宕机往往带出一串告警，最早的那条最接近根因。CATERR、冗余丢失、看门狗超时通常是结果。</li><li><b>按方案定位。</b>用“重新插拔、对调、最小化配置”区分部件、槽位和主板，每次只改一个变量。</li><li><b>验证后关闭。</b>压测并观察 24 至 72 小时，归档日志后再清 SEL。</li></ol>
+<h2>处理优先级</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>优先级</th><th>含义</th><th>建议响应</th></tr></thead><tbody><tr><td><span class="pr P1">P1</span></td><td>业务中断、数据风险或人身安全风险</td><td>立即处理，先隔离或迁移业务</td></tr><tr><td><span class="pr">P2</span></td><td>冗余丢失或功能受损，再坏一处就会中断</td><td>当天处理</td></tr><tr><td><span class="pr">P3</span></td><td>有劣化迹象，目前不影响业务</td><td>一周内排入维护窗口</td></tr><tr><td><span class="pr">P4</span></td><td>状态记录</td><td>核对后归档</td></tr></tbody></table></div>
+<p class="src">优先级和响应时间是本手册的建议值，请按你们的 SLA 调整。</p>
+<h2>一条 SEL 记录有 16 个字节</h2>
+<div class="scroll"><div class="bytes" id="by"></div></div>
+<ul><li><b>第 13 字节最高位</b>：0 表示触发（Asserted），1 表示解除（Deasserted）。低 7 位是事件类型。</li><li><b>事件类型</b>：<code>01</code> 是阈值类，<code>02</code>–<code>0C</code> 是通用离散类，<code>6F</code> 表示要按传感器类型查表，<code>70</code>–<code>7F</code> 由厂家自定义。</li><li><b>第 14 字节（ED1）低 4 位</b>是偏移量，也就是具体事件。高 4 位说明 ED2、ED3 装的是什么：读数、阈值，还是厂家数据。</li><li><b>阈值类</b>的 ED2 是触发时读数，ED3 是阈值，都是原始值，需要按 SDR 的换算公式转换，不能直接当作温度或电压。</li><li><b>“在位”类事件</b>要反着看：Presence detected 变为 Deasserted，表示部件丢失。</li><li><b>记录类型</b>：<code>02</code> 为标准事件，<code>C0</code>–<code>DF</code> 为带时间戳的厂家记录，<code>E0</code>–<code>FF</code> 为不带时间戳的厂家记录，这两类必须用厂家工具解释。</li></ul>
+<h2>常用命令</h2><p>密码通过环境变量 <code>IPMI_PASSWORD</code> 配合 <code>-E</code> 传入，避免出现在命令历史里。本机执行时去掉 <code>-I lanplus -H … -U … -E</code>。</p><div id="cm"></div>
+<h2>传感器类型速查</h2><div class="scroll"><table class="stack"><thead><tr><th>代码</th><th>类型</th><th>中文</th><th>处置方案</th></tr></thead><tbody id="ty"></tbody></table></div>
+<h2>通用事件类型（01–0C）</h2><div class="scroll"><table class="stack"><thead><tr><th>类型/偏移</th><th>原文</th><th>中文</th><th>级别</th></tr></thead><tbody id="ge"></tbody></table></div>
+</div></div></section>
+</main>
+<footer class="band"><div class="in"><p id="ft"></p><p>更换部件、升级固件和清除日志前，请以所用机型的厂家文档为准。涉及开箱、供电和液冷的操作，须由具备资质的人员执行。</p></div></footer>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SV={critical:'严重',warning:'警告',info:'提示'},SR={critical:0,warning:1,info:2};
+const CAT={cpu:'处理器',memory:'内存',power:'电源供电',thermal:'温度散热',fan:'风扇',storage:'存储',pcie:'PCIe',gpu:'GPU',network:'网络',system:'系统启动',bmc:'BMC 管理',security:'安全'};
+const CF={official:'报文依据：官方文档',secondary:'报文依据：第三方资料',knowledge:'未核实，仅供参考'};
+const QUICK=[['内存可纠正错误','mem-ce'],['内存不可纠正错误','mem-uce'],['CPU CATERR/IERR','cpu-ierr'],['电源输入丢失','psu-input'],['电源故障','psu-fault'],['风扇故障','fan'],['CPU 过热','cpu-thermal'],['硬盘故障','drive-fault'],['PCIe 致命错误','pcie-fatal'],['GPU 掉卡','gpu-fault'],['开机挂死','post-hang'],['异常掉电','power-off']];
+let E=[],K={},P={},STD={},GEN={},TYP={},n=40,hits=[];
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const load=async f=>window.OFFLINE?JSON.parse($(f).textContent):(await fetch(f+'.json')).json();
+const copyBtn=t=>`<button type="button" class="sm" data-c="${esc(t)}">复制</button>`;
+const cmds=a=>a.map(([d,c])=>`<div class="cmd"><div><span>${esc(d)}</span>${copyBtn(c)}</div><pre>${esc(c)}</pre></div>`).join('');
+const ul=(a,t='ul')=>`<${t}>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</${t}>`;
+const link=u=>/^https?:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">来源</a>`:'';
+const ticket=(e,p)=>`【故障】${e?[e.v,e.id,e.zh].filter(Boolean).join(' '):p.t}\n${e?'【报文】'+e.msg+'\n':''}【优先级】${p.p}\n【判断】${p.s}\n【步骤】\n${p.st.map((s,i)=>i+1+'. '+s).join('\n')}\n【更换标准】${p.rep}`;
+function detail(e){const p=P[e.pb];return `<div><h3>${esc(p.t)} <span class="pr ${p.p}">${p.p}</span></h3><p>${esc(p.s)}</p>${e.cause?`<h3>可能原因</h3><p>${esc(e.cause)}</p>`:''}${e.act?`<p class="note"><b>本条要点：</b>${esc(e.act)}</p>`:''}<h3>处理步骤</h3>${ul(p.st,'ol')}<h3>更换或升级标准</h3><p>${esc(p.rep)}</p>${p.trap?`<p class="note"><b>易错点：</b>${esc(p.trap)}</p>`:''}</div><div><h3>先区分情况</h3>${ul(p.j)}<h3>命令</h3>${cmds(p.cmd)}<div class="row">${copyBtn(ticket(e,p)).replace('>复制<','>复制为工单内容<')}<a href="#pb-${p.k}">方案全文</a></div><p class="src">${esc(CF[e.conf]||'')} ${link(e.src)}${e.models?`<br>见于：${esc(e.models)}`:''}</p></div>`}
+const card=e=>`<details class="e" data-i="${e.i}"><summary><span class="sv ${e.sev}">${SV[e.sev]}</span><span class="id">${esc(e.id||'—')}</span><span class="t"><b>${esc(e.zh)}</b><span>${esc(e.msg)}</span></span><span class="vn">${esc(e.v)}</span></summary><div class="body"></div></details>`;
+const norm=s=>s.toLowerCase().replace(/[“”"'\[\]|,;:()（）【】]/g,' ');
+const SYN={'宕机':'崩溃','死机':'挂死','断电':'掉电','掉盘':'硬盘丢失','坏盘':'硬盘故障','漏水':'漏液','掉电':'下电','ce':'correctable','uce':'uncorrectable','catterr':'caterr','内存报错':'内存','psu':'电源','dimm':'内存',sugon:'曙光',zte:'中兴',nettrix:'宁畅',suma:'中科可控',inspur:'浪潮',lenovo:'联想',huawei:'华为',xfusion:'超聚变','新华三':'h3c','超微':'supermicro','戴尔':'dell','惠普':'hpe','思科':'cisco','富士通':'fujitsu','英伟达':'nvidia'};
+const INTENT=[
+ [/掉卡|丢卡|找不到(gpu|显卡)|(gpu|显卡).*(没了|不见|丢失|识别不到|认不到)/i,['gpu-fault']],
+ [/显存/,['gpu-mem']],
+ [/(gpu|显卡).*(高温|过热|降频|太热)/i,['gpu-thermal']],
+ [/硬?盘.*(掉线|丢失|离线|不见|识别不到|亮红灯|黄灯)|掉盘|坏盘/,['drive-fault']],
+ [/阵列.*(降级|掉|失效)|掉阵列/,['raid']],
+ [/不认盘|认不到(硬?盘|阵列)/,['raid','drive-fault']],
+ [/开不了机|不开机|无法开机|开不起来|点不亮|上不了电|不通电/,['power-off','post-hang']],
+ [/卡(在)?(自检|post|logo)|自检(不过|卡)|黑屏|无显示/i,['post-hang']],
+ [/进不了系统|找不到系统|无法引导|启动不了系统/,['boot-fail']],
+ [/(自动|自己|频繁|反复|无故|莫名|异常)重启/,['power-event','watchdog','cpu-ierr','os-crash']],
+ [/蓝屏|紫屏|内核崩溃|panic/i,['os-crash']],
+ [/宕机|死机|卡死|挂死/,['cpu-ierr','watchdog','os-crash']],
+ [/(自动|突然|异常|无故)(关机|掉电|断电)/,['power-off','psu-input']],
+ [/(bmc|idrac|ilo|ipmi|xcc|带外|管理口).*(连不上|不通|无响应|登不上|失联|打不开|卡)|(连不上|登不上|ping不通).*(bmc|idrac|ilo|ipmi|xcc|带外|管理口)/i,['bmc-health']],
+ [/时间(不对|错|不准|偏差)|1970/,['clock','battery-cmos']],
+ [/风扇.*(狂转|噪音|全速|啸叫|很响|声音)|噪音/,['fan','temp-ambient']],
+ [/内存(报错|坏)/,['mem-uce','mem-ce']],
+ [/内存.*(少|识别不到|不识别|认不到|容量不对)/,['mem-config']],
+ [/pcie.*(掉速|降速|降级|带宽)|掉速/i,['pcie-link']],
+ [/漏水|漏液/,['liquid-leak']],
+ [/网卡.*(不通|掉线|down)|网口.*(不亮|不通|down)|断网/i,['nic-link']],
+ [/^(cpu)?\s*降频|性能(下降|变慢)|跑不满/i,['cpu-throttle','gpu-thermal']],
+ [/日志(已?满|写满)/,['sel-full']],
+ [/开盖|开箱/,['intrusion']]];
+const intent=q=>[...new Set(INTENT.filter(([r])=>r.test(q)).flatMap(x=>x[1]))];
+// “可纠正”不应命中“不可纠正”，“correctable”不应命中“uncorrectable”
+const has=(s,w)=>{const x=/^correctable/.test(w)?'n':/^可纠正/.test(w)?'不':'';if(!x)return s.includes(w);for(let i=s.indexOf(w);i>=0;i=s.indexOf(w,i+1))if(s[i-1]!==x)return true;return false};
+const VN=/(中兴|宁畅|曙光|中科可控|海光|浪潮|联想|华为|超聚变|新华三|超微|思科|富士通)/g,VW=/^(中兴|zte|宁畅|nettrix|曙光|sugon|中科可控|海光|浪潮|inspur|联想|lenovo|华为|huawei|超聚变|xfusion|新华三|h3c|超微|supermicro|思科|cisco|富士通|fujitsu|dell|戴尔|hpe|惠普|nvidia|英伟达)$/;
+function find(q,v,s,c,big){let pk='';q=q.replace(VN,' $1 ');q=q.replace(/方案[:：]\s*(\S+)/,(_,t)=>{pk=Object.values(P).find(p=>p.t.replace(/\s/g,'')===t)?.k||'';return''});const base=E.filter(e=>(!v||e.v===v)&&(!s||e.sev===s)&&(!c||e.cat===c)&&(!pk||e.pb===pk));
+ const t=norm(q).split(/\s+/).filter(Boolean);if(!t.length)return base.slice().sort((a,b)=>SR[a.sev]-SR[b.sev]||a.o-b.o);
+ const full=t.join(' '),sc=[],it=big?[]:intent(q),vt=t.filter(w=>VW.test(w)),inV=(s,w)=>has(s,w)||!!(SYN[w]&&s.includes(SYN[w]));
+ for(const e of base){let k=0,m=0;const id=e.id.toLowerCase(),b=id.replace(/^alm-/,'');
+  if(id&&(id===full||e.al?.some(a=>a.toLowerCase()===full)||b===full||b==='0x'+full||b.replace('0x','')===full))k+=500;
+  if(e.nm===full||e.nz===full)k+=200;else if(has(e.nm,full))k+=90;else if(has(e.nz,full))k+=110;
+  for(const w of t){const y=SYN[w];const wl=/^[a-z]{1,3}$/.test(w)?new RegExp('(^|[^a-z])'+w+'([^a-z]|$)').test(e.h):has(e.h,w);
+   if(wl||(y&&e.h.includes(y))){m++;k+=id.includes(w)?30:has(e.nz,w)?12:has(e.nm,w)?10:4}}
+  if(m===t.length)k+=90;const nv=norm(e.v);if(vt.length&&vt.some(w=>inV(nv,w)))k+=60;
+  if(it.includes(e.pb)&&vt.every(w=>inV(e.h,w))){m=t.length;k+=100-20*it.indexOf(e.pb)}
+  if(m===t.length)k+=60;else if(t.length<3||m/t.length<.5)k=k>=200?k:0;
+  if(k)sc.push([k*10+(2-SR[e.sev])*4+(e.v==='通用 IPMI'?3:0),m,e])}
+ if(!sc.length&&!big&&/[\u4e00-\u9fff]{3}/.test(q)){const g=q.replace(/[\u4e00-\u9fff]{3,}/g,x=>[...x].slice(1).map((_,i)=>x.slice(i,i+2)).join(' '));return find(g,v,s,c,true)}
+ const allm=sc.some(x=>x[1]===t.length);return sc.filter(x=>!allm||x[1]===t.length).sort((a,b)=>b[0]-a[0]).map(x=>x[2])}
+function draw(){const q=$('q').value,it=intent(q);hits=find(q,$('fv').value,$('fs').value,$('fc').value);$('sug').innerHTML=it.length?'按这个现象，先看处置方案：'+it.map(k=>`<a href="#pb-${k}">${esc(P[k].t)}</a>`).join('、'):'';$('sug').classList.toggle('hide',!it.length);$('cnt').textContent=hits.length?`${hits.length} 条，点开查看处理步骤`:'';
+ $('res').innerHTML=hits.length?hits.slice(0,n).map(card).join(''):`<p>没有匹配的条目。试试只保留关键词（如 ECC、redundancy、fan），或把整段日志放到<a href="#decode">日志分析</a>里。</p>`;$('more').classList.toggle('hide',hits.length<=n)}
+const reset=()=>{n=40;draw()};
+/* ---- 解码 ---- */
+const hx=(b,w=2)=>b.toString(16).toUpperCase().padStart(w,'0');
+const ED2FW={0:['未说明','未安装系统内存','没有可用内存','IDE 设备不可恢复故障','主板不可恢复故障','软驱故障','硬盘控制器故障','PS/2 或 USB 键盘故障','未找到可移动启动介质','视频控制器故障','未选择视频设备','BIOS 损坏（FRB4）','CPU 电压不匹配','CPU 频率不匹配'],1:['未说明','内存初始化','硬盘初始化','从处理器初始化','用户认证','用户进入 Setup','USB 资源配置','PCI 资源配置','Option ROM 初始化','视频初始化','缓存初始化','SMBus 初始化','键盘控制器初始化','管理控制器初始化','扩展坞连接','启用扩展坞','扩展坞弹出','禁用扩展坞','调用系统唤醒向量','开始引导系统','主板初始化','保留','软驱初始化','键盘测试','指点设备测试','主处理器初始化']};
+function ts(b){const t=(b[3]|b[4]<<8|b[5]<<16|b[6]<<24)>>>0;if(t===0xffffffff)return'时间未指定';if(t<0x20000000)return`BMC 启动后 ${t} 秒（尚未对时）`;return new Date(t*1e3).toISOString().slice(0,19).replace('T',' ')}
+function dimm(oem,b,d1,d2,d3){const c=String.fromCharCode;
+ if(oem==='dell'){if(!(d1&0x80)&&!(d1&0x20))return'';const hi=d2>>4;let o=[];if(hi<8)o.push('内存板 '+c(65+hi));if(d1&0x20){const inc=(d2&15)===15?0:(d2&15)<<3,per={9:6,10:8,11:9,12:12,13:24,14:3}[hi]||4;for(let i=0;i<8;i++)if(d3>>i&1)o.push(hi>7&&hi!==15?`DIMM ${c(65+Math.floor((inc+i)/per))}${(inc+i)%per+1}`:`DIMM ${inc+i+1}`)}return o.join('、')}
+ const cpu=(d3&3)+1;if(oem==='smc0')return`DIMM${hx(d2)}（CPU${cpu}）`;const m={smc1:4,smc2:3,smc4:0}[oem];if(m===undefined)return'';const s=(d2&15)+0x27;const L=(d2>>4)+0x40+(d3&3)*m;if(d2>>4===0||s<0x30||s>0x39)return'无法解码（字节不符合该规则）';return`DIMM${c(L)}${c(s)}（CPU${cpu}）`}
+function dec(b,oem){const rid=b[0]|b[1]<<8,rt=b[2];
+ if(rt>=0xE0)return{id:rid,time:'无时间戳',sensor:`厂家记录 ${hx(rt)}h`,en:b.slice(3).map(x=>hx(x)).join(' '),zh:'厂家自定义记录（无时间戳），需用厂家工具解释',sev:'info',pb:'info',as:true};
+ if(rt>=0xC0)return{id:rid,time:ts(b),sensor:`厂家记录 ${hx(rt)}h`,en:`厂家号 ${b[7]|b[8]<<8|b[9]<<16}，数据 ${b.slice(10).map(x=>hx(x)).join(' ')}`,zh:'厂家自定义记录，需用厂家工具解释',sev:'info',pb:'info',as:true};
+ const st=b[10],et=b[12]&127,as=!(b[12]&128),[d1,d2,d3]=[b[13],b[14],b[15]],of=d1&15,T=TYP[st]||{en:`类型 ${hx(st)}h`,zh:st>=0xC0?'厂家自定义传感器':'未知类型',pb:'info'};let r,x=[];
+ if(et===0x6f){r=STD[hx(st).toLowerCase()+hx(of).toLowerCase()];
+  if(st===0xD0&&d1===0x80&&d3===0xff&&d2<3)r={en:['BMC unexpected reset','BMC cold reset','BMC warm reset'][d2],zh:['BMC 意外复位','BMC 冷复位','BMC 热复位'][d2]+'（Supermicro）',sev:d2?'info':'warning',pb:'bmc-health'};
+  if(st===0x0f&&of<3&&d1>>6===3){const z=ED2FW[of?1:0][d2];x.push((of===0?'错误：':of===1?'挂在：':'进度：')+(z||`代码 ${hx(d2)}h`))}
+  if(st===8&&of===6&&d1>>4&3)x.push(['厂家不匹配','版本不匹配','缺少处理器','额定功率不匹配','电压等级不匹配'][d3&15]||'');
+  if(st===0x10&&of===5&&d3!==0xff)x.push(`已用 ${d3}%`);
+  if(st===0x0c&&(d1>>4&3)===2&&d3!==0xff&&!oem)x.push(`ED3 给出的内存模块编号 ${d3}（以机型文档映射为准）`);
+  if(st===0x0c&&oem&&of!==6){const s=dimm(oem,b,d1,d2,d3);if(s)x.push('位置：'+s)}
+  if(st===0x13&&of>=4&&d1>>6===2)x.push(`ED2/ED3=${hx(d2)} ${hx(d3)}，为厂家编码，多为总线/设备/功能号`)
+ }else{r=GEN[hx(et).toLowerCase()+hx(of).toLowerCase()];if(r)r={...r,pb:r.pb||T.pb};
+  if(et===1&&r)x.push(`原始读数 ${d1>>6===1?hx(d2)+'h':'未提供'}，阈值 ${(d1>>4&3)===1?hx(d3)+'h':'未提供'}（需按 SDR 换算）`);
+  if(et===0x0b&&st===0x0c&&r)r={...r,pb:'mem-ce'};if(et===0x0b&&(st===8||st===9)&&r)r={...r,pb:'power-redundancy'}}
+ if(!r)r={en:`${et>=0x70?'OEM ':''}事件类型 ${hx(et)}h 偏移 ${hx(of)}h，数据 ${hx(d1)} ${hx(d2)} ${hx(d3)}`,zh:'厂家自定义或未定义事件，需查厂家文档',sev:'warning',pb:T.pb};
+ return{id:rid,time:ts(b),sensor:`${T.en} #0x${hx(b[11]).toLowerCase()}`,en:r.en,zh:(T.zh?T.zh+'：':'')+r.zh,x:x.filter(Boolean),sev:r.sev,pb:r.pb,as}}
+const flat=s=>s.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g,' ').trim();
+const TN=[];let AL=new Map(),IDX=new Map();
+// 同一编号对应多条报文时，取与原文共有词最多的一条
+const pick=(a,l)=>{if(!a||a.length<2)return a?.[0];const w=new Set(flat(l).split(' '));const sc=e=>{const x=[...new Set(flat(e.msg).split(' '))];return x.filter(t=>w.has(t)).length/Math.sqrt(x.length)};return a.reduce((b,e)=>sc(e)>sc(b)?e:b)};
+const mce=(l,time,m)=>{const ue=/\bUE\b/.test(m[3])||/UECC/.test(m[3]),mem=/CECC|UECC/.test(m[3]);return{id:'',time,sensor:`CPU:${m[1]} MC${m[2]}`,en:l.slice(0,300),zh:`系统日志：${mem?'ECC':'CPU 机器检查'}${ue?'不可纠正错误':'可纠正错误'}`,sev:ue?'critical':'warning',pb:mem?(ue?'mem-uce':'mem-ce'):'cpu-mce',as:true,x:['MC 后的数字是错误所在的硬件单元（bank），含义随 CPU 型号而变，完整内容用 rasdaemon 或 mcelog 解码']}};
+/* Linux EDAC / Hardware Error 行 → 槽位。对应表按主板型号，来自第三方整理 */
+function edac(l,time){
+ let m,x=[],sensor='EDAC';const ue=/\bUE\b|\bUECC\b|uncorrect|\|UC\|/i.test(l)&&!/\bCECC\b/.test(l);
+ const L='ABCDEFGH',slot=r=>r>1?0:1;
+ if(m=l.match(/CPU_SrcID#(\d+)(?:_Ha#(\d+))?(?:_MC#(\d+))?_Chan#(\d+)_DIMM#(\d+)/i)){
+  const[,s,ha,mc,c,d]=m.map((v,i)=>i&&v!==undefined?+v:v);sensor=`CPU${s} ${mc!==undefined?`内存控制器 ${mc} `:''}通道 ${c} 槽 ${d}`;
+  if(ha!==undefined&&s<2&&c<4)x.push(`曙光/宁畅 60G24、60G16、60G8-US 主板：CPU${s}-${L[s*4+c]}${d}`);
+  if(ha===undefined&&mc!==undefined&&mc<4&&c<2)x.push(`曙光/宁畅 Intel G40 主板：CPU${s}-${L[mc*2+c]}${d}${s===0&&mc*2+c<3?'':'（按规律推算，换件前核对丝印）'}`);
+ }else if(m=l.match(/\bmc#?(\d+)\s*:?\s*csrow#?(\d+)\s*channel#?(\d+)/i)){
+  const mc=+m[1],r=+m[2],c=+m[3];sensor=`mc${mc} csrow${r} channel${c}`;
+  if(r<4){if(mc===0&&c<8)x.push(`曙光/宁畅 32DB16 主板 + AMD Milan：CPU0-${'ABDCHGEF'[c]}${slot(r)}`);
+   if(mc<4&&c<2)x.push(`中科可控 32DB16/62DB32 主板 + 海光 7000 系列：CPU0-${['DC','AB','HG','EF'][mc][c]}${slot(r)}`);
+   if(mc<2&&c<2)x.push(`中科可控 32DB16 主板 + 海光 5000 系列或 7263：CPU0-${['DC','HG'][mc][c]}${slot(r)}`)}
+ }else if(m=l.match(/\[Hardware Error\]:\s*CPU:(\d+).*?\bMC(1[5-8])_STATUS\[([^\]]*)\]/i)){
+  if(!/CECC|UECC/.test(m[3]))return mce(l,time,m);const u=+m[1],b=+m[2];sensor=`CPU:${u} MC${b}`;
+  if(b>16){const k={'0/17':'A','0/18':'B','1/18':'C','1/17':'D','3/17':'E','3/18':'F','2/18':'G','2/17':'H'}[u+'/'+b];if(k)x.push(`曙光/宁畅 32DB16 主板 + AMD Milan：CPU0 通道 ${k}，槽号看同时刻的 EDAC 行`)}
+  else for(const[n,g]of[[32,[8,0,24,16]],[24,[6,0,18,12]],[16,[4,0,12,8]]]){const j=g.indexOf(u);if(j>=0)x.push(`中科可控 32DB16${n===32?'/62DB32':''} 主板 + 海光 7000 系列 ${n} 核：CPU0 通道 ${(b===15?'ADEH':'BCFG')[j]}，槽号看同时刻的 EDAC 行`)}
+ }else return(m=l.match(/\[Hardware Error\]:\s*CPU:(\d+).*?\bMC(\d+)_STATUS\[([^\]]*)\]/i))?mce(l,time,m):null;
+ x.push(x.length?'先用 dmidecode -t baseboard 确认主板型号，只采用型号一致的那一行':'没有对应主板的换算表，用 dmidecode -t memory 或 BMC 内存告警核对槽位');
+ return{id:'',time,sensor,en:l.slice(0,300),zh:ue?'系统日志：内存不可纠正错误':'系统日志：内存可纠正错误（CE）',sev:ue?'critical':'warning',pb:ue?'mem-uce':'mem-ce',as:true,x}}
+function line(l,oem){
+ const hex=l.replace(/^.*?(?:raw|data|record)?\s*[:=]\s*(?=(?:0x)?[0-9a-f]{2}[\s,])/i,'').replace(/0x/gi,'').replace(/,/g,' ').trim();
+ let m=/^(?:[0-9a-f]{2}\s+){15,17}[0-9a-f]{2}$/i.test(hex)?hex.split(/\s+/):/^[0-9a-f]{32}$/i.test(hex)?hex.match(/../g):null;
+ if(m){let b=m.map(x=>parseInt(x,16));if(b.length===18)b=b.slice(2);if(b.length===17)return null;return dec(b,oem)}
+ const cells=l.split('|').map(s=>s.trim());let time='',as=!/deassert|解除|recover(ed)?\b/i.test(l);
+ const tm=l.match(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}|\d{2}\/\d{2}\/\d{2,4}\s*\|?\s*\d{2}:\d{2}:\d{2}/);if(tm)time=tm[0].replace(/\s*\|\s*/,' ').replace('T',' ');else if(/pre-init/i.test(l))time='尚未对时';
+ const ed=edac(l,time);if(ed)return ed;
+ const raw=l.replace(tm?.[0]||'','').replace(/^\s*\[[^\]]*\d[^\]]*\]\s*(?=NVRM|nvidia)/,'').trim().slice(0,300);
+ for(const t of l.match(/ALM-0x[0-9a-f]{8}|FQXS[A-Z]{3}\d{4}[A-Z]|S?Xid[^0-9]{0,24}\d+|OpenBMC(?:\.\d+)+\.\w+|\bNV-[A-Z]+-\d+|\b[A-Z]{2,5}-\d{4}\b|\b[A-Z]{2,4}\d{3,5}\b|\bF\d{4,7}\b|0x[0-9a-f]{8}\b|class\W{0,4}0x[0-9a-f]{2,4}.{0,20}?code\W{0,4}0x[0-9a-f]{3,4}/gi)||[]){
+  let key=t.toUpperCase();const xi=/xid/i.test(t);if(xi){const pci=l.match(/xid\s*(?:\([^)]*\))?\s*:?\s*(\d+)/i);key=(/^sxid/i.test(t)?'SXID ':'XID ')+(pci?pci[1]:t.match(/\d+$/)[0])}
+  if(/^OPENBMC\./.test(key))key=key.replace(/^.*\./,'');const cc=key.match(/^CLASS.*?0X([0-9A-F]+).*0X([0-9A-F]+)$/);if(cc)key=`0X${cc[1].padStart(4,'0')}/0X${cc[2].padStart(4,'0')}`;
+  const e=pick(IDX.get(key)||IDX.get('ALM-'+key)||IDX.get(key.replace(/^ALM-/,'')),l);if(e)return{id:e.id,time,sensor:e.v+' '+e.id,en:raw,zh:e.zh,sev:e.sev,pb:e.pb,as,e}}
+ for(const w of l.replace(tm?.[0]||'','').split(/[\s|,;()\[\]{}"'<>]+|:(?=\s|$)/)){if(!(/[a-z]/i.test(w)&&/\d/.test(w)&&w.length>3||/^\d{6}$/.test(w)||/^[A-Z][A-Za-z]*[a-z][A-Z]\w+$/.test(w)))continue;if(/^0x[0-9a-f]{2}$/i.test(w)&&!/post|port ?80|check ?point|自检|检查点|曙光|sugon/i.test(l)&&!/^0x[0-9a-f]{2}\s*(?:$|[:：|\-]?\s*(?![0-9a-f]{2}\b|0x)[^\s\d])/i.test(l.replace(tm?.[0]||'','').replace(/^[^|]{0,6}\|/,'').replace(/^[\s|]+/,'').trim()))continue;
+  const e=pick(IDX.get(w.toUpperCase())||IDX.get(w.replace(/^.*[.:]/,'').toUpperCase()),l);if(e)return{id:e.id,time,sensor:e.v+' '+e.id,en:raw,zh:e.zh,sev:e.sev,pb:e.pb,as,e}}
+ const il=l.match(/(?:^|[|\s])([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})(0[0-3])(?=\s*(?:\||$))/);
+ if(cells.length>=4){const isEv=c=>/^(de)?assert(ed)?/i.test(c);let ei=cells.findIndex(isEv),ev=ei>0?cells[ei-1]:cells[cells.length-1],sn=ei>1?cells[ei-2]:cells[cells.length-2]||'';
+  if(/^\d+(\.\d+)?|reading/i.test(ev)&&ei>1&&/going|threshold/i.test(cells[ei-2]))[ev,sn]=[cells[ei-2],cells[ei-3]||''];
+  const f=flat(ev),ty=TN.find(t=>flat(sn).startsWith(t[0]));let r=null;
+  if(ty)r=AL.get(ty[1]+'~'+f);r=r||AL.get('*~'+f);
+  if(!r&&ty){for(const[k,x]of AL)if(k.startsWith(ty[1]+'~')&&f.startsWith(k.slice(3))&&k.length>7){r=x;break}}
+  if(r){let pb=r.pb||(ty&&TYP[parseInt(ty[1],16)].pb)||'info';if(/redundan/i.test(ev))pb=ty&&ty[1]==='0c'?'mem-ce':ty&&(ty[1]==='04'||ty[1]==='0a')?'fan':'power-redundancy';
+   const tz=ty?TYP[parseInt(ty[1],16)].zh+'：':'';return{id:cells[0],time,sensor:sn,en:ev,zh:tz+r.zh,sev:r.sev,pb,as,x:cells.slice(ei+1).filter(Boolean)}}}
+ if(il){const ty=TYP[parseInt(il[1],16)];const s=['info','info','warning','critical','critical'][+il[4]+1];return{id:il[0].replace(/[|\s]/g,''),time,sensor:'浪潮 IDL',en:cells.find(c=>c.length>18)||l,zh:`部件 ${ty?ty.zh:il[1]+'h'}，序号 ${il[2]}，事件偏移 ${il[3]}，级别 ${['提示','警告','严重','紧急'][+il[4]]}`,sev:s,pb:(STD[il[1].toLowerCase()+il[3].toLowerCase()]||ty||{pb:'info'}).pb,as}}
+ const txt=cells.length>=4?cells.slice(3).join(' '):l.replace(tm?.[0]||'','');if(/[a-z\u4e00-\u9fff]{4}/i.test(txt)){const h=find(txt.replace(/\b(asserted|deasserted|assert)\b/gi,''),'','','')[0];if(h)return{id:cells.length>=4?cells[0]:'',time,sensor:h.v,en:txt.trim(),zh:h.zh+'（按文字相似度匹配）',sev:h.sev,pb:h.pb,as,e:h}}
+ return null}
+const RULE=[
+ [g=>g('cpu-ierr')&&g('mem-uce'),'CPU CATERR 与内存不可纠正错误同时出现。先处理内存，CATERR 很可能是它引起的。'],
+ [g=>(g('cpu-ierr')||g('cpu-mce'))&&g('pcie-fatal'),'CPU 错误与 PCIe 致命错误同时出现。先定位 PCIe 设备，不要先换 CPU。'],
+ [g=>(g('cpu-ierr')||g('pcie-fatal'))&&g('gpu-fault'),'GPU 故障与 CPU 或 PCIe 错误同时出现。先保存 Xid 和 nvidia-bug-report，再检查 GPU 链路与供电。'],
+ [g=>g('power-redundancy')&&(g('psu-input')||g('psu-fault')),'电源冗余丢失是电源模块事件的结果，处理好模块或输入后会自动恢复。'],
+ [g=>(g('cpu-thermal')||g('temp-component')||g('mem-temp'))&&(g('fan')||g('temp-ambient')),'部件过热与风扇或进风告警同时出现。先解决风扇和环境温度。'],
+ [g=>g('mem-uce')&&g('mem-ce'),'不可纠正错误之前已经有可纠正错误，说明内存在持续劣化，直接更换对应 DIMM。'],
+ [g=>g('watchdog')&&(g('mem-uce')||g('cpu-ierr')||g('cpu-mce')||g('pcie-fatal')),'看门狗复位是硬件错误导致系统挂死后的结果，按硬件事件处理。'],
+ [g=>(g('voltage')&&(g('psu-fault')||g('psu-input'))),'电压越限与电源事件同时出现。先排除电源模块和输入，再怀疑主板。']];
+function run(){const oem=$('oem').value,L=$('log').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean),R=[],bad=[];for(const l of L){const r=line(l,oem);r?R.push(r):bad.push(l)}
+ if(!R.length){$('out').innerHTML=L.length?'<p class="note">没有识别出 SEL 记录。请粘贴 ipmitool sel elist 的输出，或每行 16 字节的十六进制记录。</p>':'';return}
+ const G=new Map();for(const r of R){const pres=/presence|present|在位/i.test(r.en+r.zh),lost=!r.as&&pres;if(!r.as&&!lost){r.sev='info';r.note='已解除'}if(lost){r.sev='warning';r.note='部件丢失'}
+  const k=r.sensor+'~'+r.en+'~'+(r.x||[]).join()+(r.note||'');const g=G.get(k)||{r,n:0,a:r.time,z:r.time};g.n++;g.z=r.time;G.set(k,g)}
+ const S=[...G.values()].sort((a,b)=>SR[a.r.sev]-SR[b.r.sev]||P[a.r.pb].p.localeCompare(P[b.r.pb].p)||b.n-a.n),act=new Set(R.filter(r=>r.sev!=='info').map(r=>r.pb)),tips=RULE.filter(([f])=>f(k=>act.has(k))).map(x=>x[1]);
+ const c=s=>R.filter(r=>r.sev===s).length,pbs=[...act].map(k=>P[k]).sort((a,b)=>a.p.localeCompare(b.p));
+ $('out').innerHTML=`<div class="sum"><div><b class="critical">${c('critical')}</b>严重</div><div><b class="warning">${c('warning')}</b>警告</div><div><b>${c('info')}</b>提示或已解除</div><div><b>${S.length}</b>类不同事件</div></div>`+
+ (tips.length?`<div class="note"><b>关联判断</b>${ul(tips)}</div>`:'')+(pbs.length?`<h2>建议处理顺序</h2><ol>${pbs.map(p=>`<li><span class="pr ${p.p}">${p.p}</span> <a href="#pb-${p.k}">${esc(p.t)}</a>：${esc(p.s)}</li>`).join('')}</ol>`:'<p class="note">没有需要处理的告警。</p>')+
+ `<h2>事件明细</h2><div class="scroll"><table class="stack"><thead><tr><th>级别</th><th>次数</th><th>传感器</th><th>含义</th><th>时间（首次 / 最近）</th></tr></thead><tbody>${S.map(g=>`<tr><td><span class="sv ${g.r.sev}">${SV[g.r.sev]}</span></td><td>${g.n}</td><td class="id">${esc(g.r.sensor)}</td><td>${esc(g.r.zh)}${g.r.note?`（${g.r.note}）`:''}${(g.r.x||[]).map(x=>`<br>${esc(x)}`).join('')}<br><span class="id info">${esc(g.r.en)}</span></td><td class="id">${esc(g.a)}${g.n>1&&g.z!==g.a?'<br>'+esc(g.z):''}</td></tr>`).join('')}</tbody></table></div>`+(bad.length?`<p class="src">${bad.length} 行未识别，已跳过，例如：<code>${esc(bad[0].slice(0,120))}</code></p>`:'')}
+const SAMPLE=`   1 | 12/20/2026 | 02:11:05 | Memory DIMM_A3 | Correctable ECC | Asserted
+   2 | 12/20/2026 | 09:40:17 | Memory DIMM_A3 | Correctable ECC | Asserted
+   3 | 12/21/2026 | 03:22:48 | Memory DIMM_A3 | Correctable ECC logging limit reached | Asserted
+   4 | 12/22/2026 | 14:05:31 | Memory DIMM_A3 | Uncorrectable ECC | Asserted
+   5 | 12/22/2026 | 14:05:32 | Processor CPU1_Status | IERR | Asserted
+   6 | 12/22/2026 | 14:10:40 | Watchdog2 OS_WDT | Hard reset | Asserted
+   7 | 12/23/2026 | 08:00:12 | Power Supply PSU2_Status | Power Supply AC lost | Asserted
+   8 | 12/23/2026 | 08:00:12 | Power Unit PSU_Redundancy | Redundancy Lost | Asserted
+   9 | 12/23/2026 | 08:06:55 | Power Supply PSU2_Status | Power Supply AC lost | Deasserted
+0a 00 02 20 4e 39 6a 20 00 04 01 30 01 57 4e 4b`;
+/* ---- 方案 / 厂家 ---- */
+function menu(){const by={};for(const p of Object.values(P))(by[p.c]??=[]).push(p);$('pl').innerHTML=Object.keys(CAT).filter(c=>by[c]).map(c=>`<h3>${CAT[c]}</h3>`+by[c].map(p=>`<a href="#pb-${p.k}">${esc(p.t)}<span>${p.p}</span></a>`).join('')).join('')}
+function showPb(k){const p=P[k]||P['mem-uce'];const N=E.filter(e=>e.pb===p.k&&e.sev!=='info').length;
+ $('pd').innerHTML=`<h1>${esc(p.t)}</h1><p><span class="pr ${p.p}">${p.p}</span> ${esc(p.s)}</p><h2>先区分情况</h2>${ul(p.j)}<h2>处理步骤</h2>${ul(p.st,'ol')}<h2>命令</h2>${cmds(p.cmd)}<h2>更换或升级标准</h2><p>${esc(p.rep)}</p>${p.trap?`<p class="note"><b>易错点：</b>${esc(p.trap)}</p>`:''}<div class="row">${copyBtn(ticket(null,p)).replace('>复制<','>复制为工单内容<')}${N?`<button type="button" data-pb="${p.k}">查看相关的 ${N} 条报文</button>`:''}</div>`;
+ for(const a of $('pl').querySelectorAll('a'))a.hash==='#pb-'+p.k?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current')}
+function showV(i){const v=K.vendors[i]||K.vendors[0],N=E.filter(e=>e.v===v.n);const S=(t,a)=>a&&a.length?`<h2>${t}</h2>${ul(a)}`:'';
+ $('vd').innerHTML=`<h1>${esc(v.n)}</h1><p>${N.length?`收录 ${N.length} 条，其中严重 ${N.filter(e=>e.sev==='critical').length} 条。`:''}</p>${N.length?`<p><button type="button" data-vn="${esc(v.n)}">查看全部条目</button></p>`:''}${S('获取与导出日志',v.access)}${S('编码与槽位规则',v.decode)}${S('易错点',v.pitfalls)}${S('报修前收集',v.support)}${v.sources?.length?`<h2>资料来源</h2><ul>${v.sources.map(s=>`<li>${/^https?:/.test(s.url)?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`:esc(s.title)}</li>`).join('')}</ul>`:''}`;
+ [...$('vl').querySelectorAll('a')].forEach((a,j)=>j===(K.vendors.indexOf(v))?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}
+function route(){const h=location.hash.slice(1)||'search',v=h.startsWith('pb-')?'playbooks':h.startsWith('v-')?'vendors':['search','decode','playbooks','vendors','basics'].includes(h)?h:'search';
+ for(const s of document.querySelectorAll('[data-v]'))s.classList.toggle('hide',s.dataset.v!==v);for(const a of document.querySelectorAll('nav a'))a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+ if(v==='playbooks')showPb(h.slice(3)||'mem-uce');if(v==='vendors')showV(+h.slice(2)||0);scrollTo(0,0)}
+function basics(){$('by').innerHTML=[['1–2','记录号',0],['','',0],['3','记录类型',0],['4–7','时间戳',0],['','',0],['','',0],['','',0],['8–9','来源',0],['','',0],['10','版本',0],['11','传感器类型',1],['12','传感器号',0],['13','方向和类型',1],['14','ED1',1],['15','ED2',1],['16','ED3',1]].reduce((o,[a,b,k],i)=>{if(!a){return o}const sp={'1–2':2,'4–7':4,'8–9':2}[a]||1;return o+`<div class="${k?'k':''}" style="grid-column:span ${sp}"><code>${a}</code>${b}</div>`},'');
+ $('cm').innerHTML=cmds(K.cmds);$('ty').innerHTML=Object.entries(TYP).sort((a,b)=>a[0]-b[0]).map(([c,t])=>`<tr><td class="id">${hx(+c)}h</td><td>${esc(t.en)}</td><td>${esc(t.zh)}</td><td><a href="#pb-${t.pb}">${esc(P[t.pb].t)}</a></td></tr>`).join('');
+ $('ge').innerHTML=Object.entries(GEN).map(([k,g])=>`<tr><td class="id">${k.slice(0,2).toUpperCase()} / ${k.slice(2).toUpperCase()}</td><td>${esc(g.en)}</td><td>${esc(g.zh)}</td><td class="sv ${g.sev}">${SV[g.sev]}</td></tr>`).join('')}
+async function boot(){
+ try{[E,K]=await Promise.all([load('entries'),load('kb')])}catch(x){$('lead').textContent='条目载入失败，请刷新页面重试。';return}
+ for(const p of K.playbooks)P[p.k]=p;for(const[c,en,zh,pb]of K.types)TYP[parseInt(c,16)]={en,zh,pb};for(const[t,o,en,zh,sev]of K.generic)GEN[t+o]={en,zh,sev};
+ for(const[t,o,en,zh,sev,pb]of K.std)STD[t+o]={en,zh,sev,pb};
+ for(const[k,a]of K.alias){const r=k.length===4&&STD[k]||GEN[k];if(!r)continue;const f=flat(a);if(STD[k]&&parseInt(k.slice(0,2),16)>=5)AL.set(k.slice(0,2)+'~'+f,r)}
+ for(const[k,r]of Object.entries(STD))AL.set(k.slice(0,2)+'~'+flat(r.en),r);for(const[k,a]of K.galias)AL.set('*~'+flat(a),GEN[k]);for(const[k,r]of Object.entries(GEN))AL.set('*~'+flat(r.en),r);
+ for(const x of ['Memory initialization','Hard-disk initialization','Secondary CPU Initialization','User authentication','User-initiated system setup','USB resource configuration','PCI resource configuration','Option ROM initialization','Video initialization','Cache initialization','SMBus initialization','Keyboard controller initialization','Management controller initialization','System boot initiated','Motherboard initialization','Primary CPU initialization','Unknown Progress','Unknown Hang'])AL.set('0f~'+flat(x),{en:x,zh:'固件自检阶段记录（ipmitool 文本不区分进度与挂死，停在此处不动时按挂死处理）',sev:'info',pb:'post-hang'});for(const[nm,c]of K.tnames)TN.push([flat(nm),c]);TN.sort((a,b)=>b[0].length-a[0].length);
+ E.forEach((e,i)=>{e.i=i;e.o=i;e.nm=norm(e.msg);e.nz=norm(e.zh);e.h=norm([e.id,...(e.al||[]),e.v,e.msg,e.zh,e.cause,e.act,CAT[e.cat],P[e.pb].t].join(' '));if(e.id){for(const x of[e.id,...(e.al||[])]){const k=x.toUpperCase();IDX.has(k)?IDX.get(k).push(e):IDX.set(k,[e])}}});
+ const vs=[...new Set(E.map(e=>e.v))];$('fv').innerHTML='<option value="">全部厂家</option>'+vs.map(v=>`<option>${esc(v)}</option>`).join('');$('fc').innerHTML='<option value="">全部部件</option>'+Object.entries(CAT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+ const sv=store.get('sel-vendor');if(sv&&vs.includes(sv))$('fv').value=sv;
+ $('lead').textContent=`收录 ${E.length} 条报文，覆盖 ${vs.length-1} 个厂家或平台及 IPMI 通用事件，每条都对应可执行的处理步骤。`;
+ $('quick').innerHTML=QUICK.map(([t,k])=>`<a href="#pb-${k}">${t}</a>`).join('');
+ $('ft').textContent=K.about;$('vl').innerHTML=K.vendors.map((v,i)=>`<a href="#v-${i}">${esc(v.n)}<span>${E.filter(e=>e.v===v.n).length||''}</span></a>`).join('');
+ menu();basics();if(!$('log').value){$('log').value=SAMPLE;$('smpn').textContent='当前内容是示例日志，粘贴你的日志即可替换。'}draw();run();route()}
+for(const i of['q','fv','fs','fc'])$(i).addEventListener('input',()=>{if(i==='fv')store.set('sel-vendor',$('fv').value);reset()});
+$('more').onclick=()=>{n+=60;draw()};$('clr').onclick=()=>{for(const i of['q','fv','fs','fc'])$(i).value='';store.set('sel-vendor','');reset();$('q').focus()};
+$('run').onclick=run;$('oem').onchange=run;$('log').addEventListener('input',()=>$('smpn').textContent='');$('log').addEventListener('paste',()=>setTimeout(run));
+$('smp').onclick=()=>{$('log').value=SAMPLE;$('smpn').textContent='当前内容是示例日志。';run()};$('wipe').onclick=()=>{$('log').value='';$('smpn').textContent='';run();$('log').focus()};
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches?.('details.e')&&d.open){const b=d.querySelector('.body');if(!b.innerHTML)b.innerHTML=detail(E[d.dataset.i])}},true);
+document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.c!==undefined){const o=b.textContent;let ok=true;try{await navigator.clipboard.writeText(b.dataset.c)}catch{ok=false;try{const t=document.createElement('textarea');t.value=b.dataset.c;document.body.append(t);t.select();ok=document.execCommand('copy');t.remove()}catch{}}b.textContent=ok?'已复制':'复制失败，请手动选择';setTimeout(()=>b.textContent=o,1500)}
+ if(b.dataset.vn){$('q').value='';$('fs').value='';$('fc').value='';$('fv').value=b.dataset.vn;reset();location.hash='search'}
+ if(b.dataset.pb){$('fv').value='';$('fs').value='';$('fc').value='';$('q').value='方案:'+P[b.dataset.pb].t.replace(/\s/g,'');reset();location.hash='search'}});
+addEventListener('hashchange',route);
+addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();location.hash='search';$('q').focus()}});
+boot();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
